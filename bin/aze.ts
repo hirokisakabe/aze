@@ -7,7 +7,11 @@ import { parseArgs } from 'node:util';
 import sirv from 'sirv';
 
 import pkg from '../package.json' with { type: 'json' };
+import { formatProblem } from '../src/lib/note-check';
+import { checkNotesDir, createMermaidParser } from '../src/server/check-notes';
 import { createFsNotesHandler, expandHome } from '../src/server/fs-notes-handler';
+
+import type { MermaidParser } from '../src/server/check-notes';
 
 /**
  * `aze serve <notes-dir>` CLI エントリ (issue #88)。
@@ -43,11 +47,13 @@ interface ServeOptions {
 
 function printUsage(): void {
   console.log(`aze serve <notes-dir> [--port <port>]
+aze check <notes-dir>
 
-ローカルの Markdown ディレクトリをブラウザで編集するためのサーバーを起動する。
+  serve            ローカルの Markdown ディレクトリをブラウザで編集するためのサーバーを起動する
+  check            Markdown の壊れた参照 (リンク切れ・存在しない画像・Mermaid 構文エラー) を一覧表示する
 
   <notes-dir>      notes ディレクトリ (~ 展開対応)
-  -p, --port       待ち受けポート (default: ${DEFAULT_PORT})
+  -p, --port       待ち受けポート (serve のみ、default: ${DEFAULT_PORT})
   -h, --help       このヘルプを表示`);
 }
 
@@ -109,6 +115,72 @@ export function parseServeArgs(argv: string[]): ServeOptions {
   }
 
   return { notesDir, port };
+}
+
+interface CheckOptions {
+  notesDir: string;
+}
+
+export function parseCheckArgs(argv: string[]): CheckOptions {
+  const { tokens } = parseArgs({
+    args: argv,
+    options: { help: { type: 'boolean', short: 'h' } },
+    allowPositionals: true,
+    strict: false,
+    tokens: true,
+  });
+
+  let notesDir: string | undefined;
+  for (const token of tokens) {
+    if (token.kind === 'option') {
+      if (token.name === 'help') {
+        printUsage();
+        process.exit(0);
+      }
+      console.error(`aze: unknown argument "${token.rawName}"`);
+      printUsage();
+      process.exit(1);
+    } else if (token.kind === 'positional') {
+      if (notesDir !== undefined) {
+        console.error(`aze: unknown argument "${token.value}"`);
+        printUsage();
+        process.exit(1);
+      }
+      notesDir = token.value;
+    }
+  }
+
+  if (notesDir === undefined) {
+    console.error('aze: <notes-dir> is required');
+    printUsage();
+    process.exit(1);
+  }
+  return { notesDir };
+}
+
+/**
+ * `aze check` 本体。問題を `<相対パス>:<行番号>: <種別>: <内容>` で 1 行ずつ標準出力へ出し、
+ * 終了コード (問題あり 1 / なし 0) を返す。parseMermaid はテストから差し替えられる。
+ */
+export async function runCheck(
+  options: CheckOptions,
+  parseMermaid?: MermaidParser
+): Promise<number> {
+  const notesRoot = path.resolve(expandHome(options.notesDir));
+  const notesError = validateNotesDir(notesRoot);
+  if (notesError) {
+    console.error(notesError);
+    return 1;
+  }
+
+  const { fileCount, problems } = await checkNotesDir(
+    notesRoot,
+    parseMermaid ?? createMermaidParser()
+  );
+  for (const problem of problems) console.log(formatProblem(problem));
+  if (problems.length > 0) return 1;
+  console.log(`checked ${fileCount} file${fileCount === 1 ? '' : 's'}: no problems found`);
+  return 0;
 }
 
 /** req.url から `/api/notes` プレフィックスを除き、fs ハンドラが期待する相対パスにする。 */
@@ -210,6 +282,20 @@ export function runCli(argv: string[]): void {
   const [command, ...rest] = argv;
   if (command === 'serve') {
     serve(parseServeArgs(rest));
+    return;
+  }
+  if (command === 'check') {
+    // process.exit() はパイプ先への stdout 書き出しを打ち切ることがあるため、終了コードだけ
+    // 設定してイベントループの終了に任せる。
+    void runCheck(parseCheckArgs(rest)).then(
+      (code) => {
+        process.exitCode = code;
+      },
+      (error: unknown) => {
+        console.error(`aze: ${error instanceof Error ? error.message : String(error)}`);
+        process.exitCode = 1;
+      }
+    );
     return;
   }
   if (command === '--version' || command === '-V') {

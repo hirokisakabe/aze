@@ -14,13 +14,17 @@ function decodePathSegment(segment: string) {
   }
 }
 
-export function resolveRelativeMarkdownNotePath(currentPath: string, href: string) {
+/**
+ * 相対 URL を、currentPath のディレクトリ基準で notes ディレクトリ相対のパスへ解決する。
+ * 各セグメントをデコードしてから `.` / `..` を正規化するため、`%2E%2E` や `%2F` で root 外へ
+ * 出ることはできない。外部 URL・絶対パス・root 外を指すものは null。
+ */
+export function resolveRelativeNotesPath(currentPath: string, href: string) {
   const rawHref = href.trim();
   if (!rawHref || rawHref.startsWith('/') || rawHref.startsWith('//')) return null;
   if (protocolPattern.test(rawHref)) return null;
 
   const targetWithoutAnchor = rawHref.split(/[?#]/, 1)[0];
-  if (!targetWithoutAnchor.endsWith('.md')) return null;
 
   const segments = currentPath.split('/');
   segments.pop();
@@ -39,6 +43,12 @@ export function resolveRelativeMarkdownNotePath(currentPath: string, href: strin
   }
 
   return segments.length > 0 ? segments.join('/') : null;
+}
+
+export function resolveRelativeMarkdownNotePath(currentPath: string, href: string) {
+  const targetWithoutAnchor = href.trim().split(/[?#]/, 1)[0];
+  if (!targetWithoutAnchor.endsWith('.md')) return null;
+  return resolveRelativeNotesPath(currentPath, href);
 }
 
 export function resolveMarkdownNoteLink(
