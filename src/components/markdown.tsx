@@ -7,6 +7,8 @@ import remarkGfm from 'remark-gfm';
 import { parseFrontmatter } from '../lib/frontmatter';
 import { assetIdFromMarkdownUrl } from '../repository/assets';
 
+import { MermaidDiagram } from './mermaid-diagram';
+
 import type { FrontmatterEntry } from '../lib/frontmatter';
 import type { MarkdownNoteLinkResolution } from '../lib/markdown-links';
 import type { ReactElement, ReactNode } from 'react';
@@ -39,7 +41,24 @@ function FrontmatterPanel({ entries }: { entries: FrontmatterEntry[] }) {
   );
 }
 
+function mermaidSource(children: ReactNode): string | null {
+  const childArray = Children.toArray(children);
+  if (childArray.length !== 1) return null;
+  const child = childArray[0];
+  if (!isValidElement<{ className?: string; children?: ReactNode }>(child)) return null;
+  const classNames = child.props.className?.split(/\s+/) ?? [];
+  if (!classNames.includes('language-mermaid')) return null;
+  const text = Children.toArray(child.props.children)
+    .filter((node) => typeof node === 'string')
+    .join('');
+  return text.replace(/\n$/, '');
+}
+
 function Pre({ children }: { children?: ReactNode }) {
+  const mermaid = mermaidSource(children);
+  if (mermaid !== null) {
+    return <MermaidDiagram source={mermaid} />;
+  }
   return (
     <InsidePreContext.Provider value={true}>
       <pre className="md-pre">{children}</pre>
