@@ -224,3 +224,54 @@ test('既存ノートのパスを変更してリロード後も新しいパス�
   await expect(page.locator('.crumb')).toContainText('renamed');
   await expect(page.getByText('Keep this body.')).toBeVisible();
 });
+
+test('mermaid コードブロックが SVG ダイアグラムとして本文幅に収まって表示される', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await createNote(page, 'mermaid-note.md');
+
+  await page
+    .getByRole('textbox')
+    .fill(
+      [
+        '# Diagram',
+        '',
+        '```mermaid',
+        'flowchart LR',
+        '  A[Markdown] --> B[Mermaid]',
+        '  B --> C[SVG]',
+        '```',
+        '',
+        '```mermaid',
+        'not a valid diagram',
+        '```',
+        '',
+        '```ts',
+        'const x = 1;',
+        '```',
+      ].join('\n')
+    );
+  await page.locator('.bar-save').click();
+  await expect(page.locator('.reader')).toBeVisible();
+
+  const diagram = page.locator('.md-mermaid[data-mermaid-state="rendered"]');
+  await expect(diagram).toHaveCount(1);
+  const svg = diagram.locator('svg');
+  await expect(svg).toBeVisible();
+  await expect(svg).toContainText('Markdown');
+  await expect(svg).toContainText('SVG');
+
+  const docBox = await page.locator('.doc').boundingBox();
+  const svgBox = await svg.boundingBox();
+  expect(docBox).not.toBeNull();
+  expect(svgBox).not.toBeNull();
+  expect(svgBox!.x).toBeGreaterThanOrEqual(docBox!.x - 1);
+  expect(svgBox!.x + svgBox!.width).toBeLessThanOrEqual(docBox!.x + docBox!.width + 1);
+
+  const error = page.locator('.md-mermaid[data-mermaid-state="error"]');
+  await expect(error).toBeVisible();
+  await expect(error.locator('code')).toHaveText('not a valid diagram');
+
+  await expect(page.locator('pre.md-pre code.language-ts')).toHaveText('const x = 1;');
+});
