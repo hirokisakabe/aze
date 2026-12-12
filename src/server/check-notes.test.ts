@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -68,6 +68,22 @@ describe('checkNotesDir', () => {
     expect(result.problems.map((p) => p.kind)).toEqual(['missing-image']);
   });
 
+  it.skipIf(process.getuid?.() === 0)(
+    '読み込めないノートは read-error として報告し、残りの検査を続ける',
+    async () => {
+      write('a.md', '[x](none.md)\n');
+      write('b.md', '# b\n');
+      chmodSync(path.join(root, 'b.md'), 0o000);
+
+      const result = await checkNotesDir(root, noMermaid);
+      expect(result.fileCount).toBe(2);
+      expect(result.problems.map((p) => [p.path, p.kind])).toEqual([
+        ['a.md', 'broken-link'],
+        ['b.md', 'read-error'],
+      ]);
+    }
+  );
+
   it('問題が無ければ空配列と検査ファイル数を返す', async () => {
     write('a.md', '# a\n[b](b.md)\n');
     write('b.md', '# b\n');
@@ -77,7 +93,7 @@ describe('checkNotesDir', () => {
 
 describe('createMermaidParser', () => {
   it('Mermaid の構文エラーを検出し、正しい図は通す', async () => {
-    const parse = await createMermaidParser();
+    const parse = createMermaidParser();
     expect(await parse('graph TD\n  A-->B')).toBeNull();
     expect(await parse('sequenceDiagram\n  Alice->>Bob: hi')).toBeNull();
     expect(await parse('graph TD\n  A-->')).toMatch(/Parse error/);
@@ -85,7 +101,7 @@ describe('createMermaidParser', () => {
   });
 
   it('DOM を要求するダイアグラム (mindmap / classDiagram) も Node 上で検査できる', async () => {
-    const parse = await createMermaidParser();
+    const parse = createMermaidParser();
     expect(await parse('mindmap\n  root\n    child')).toBeNull();
     expect(await parse('classDiagram\n  A <|-- B')).toBeNull();
     expect(await parse('classDiagram\n  A <|-- ')).toMatch(/Parse error/);
