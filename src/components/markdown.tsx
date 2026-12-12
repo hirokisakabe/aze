@@ -41,6 +41,8 @@ function FrontmatterPanel({ entries }: { entries: FrontmatterEntry[] }) {
   );
 }
 
+// react-markdown は fenced code を `<pre><code class="language-xxx">` として渡し、
+// 本文末尾に改行を1つ付ける。`mermaid` ブロックならその本文を返す。
 function mermaidSource(children: ReactNode): string | null {
   const childArray = Children.toArray(children);
   if (childArray.length !== 1) return null;

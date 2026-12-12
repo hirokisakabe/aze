@@ -523,6 +523,7 @@ ul.md-list:not(.md-tasklist) > li::before {
   margin: 0 0 0.45em;
   font-size: 0.86em;
   color: #c0392b;
+  white-space: pre-wrap;
 }
 .doc table {
   display: block;
