@@ -175,7 +175,7 @@ export async function runCheck(
 
   const { fileCount, problems } = await checkNotesDir(
     notesRoot,
-    parseMermaid ?? (await createMermaidParser())
+    parseMermaid ?? createMermaidParser()
   );
   for (const problem of problems) console.log(formatProblem(problem));
   if (problems.length > 0) return 1;
@@ -285,11 +285,15 @@ export function runCli(argv: string[]): void {
     return;
   }
   if (command === 'check') {
+    // process.exit() はパイプ先への stdout 書き出しを打ち切ることがあるため、終了コードだけ
+    // 設定してイベントループの終了に任せる。
     void runCheck(parseCheckArgs(rest)).then(
-      (code) => process.exit(code),
+      (code) => {
+        process.exitCode = code;
+      },
       (error: unknown) => {
         console.error(`aze: ${error instanceof Error ? error.message : String(error)}`);
-        process.exit(1);
+        process.exitCode = 1;
       }
     );
     return;

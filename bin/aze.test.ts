@@ -414,6 +414,31 @@ describe('parseCheckArgs', () => {
   });
 });
 
+describe('runCli: check', () => {
+  let spies: ReturnType<typeof stubProcess>;
+
+  beforeEach(() => {
+    spies = stubProcess();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    process.exitCode = undefined;
+  });
+
+  it('check サブコマンドに引数を渡す (notesDir 欠落ならエラー終了)', () => {
+    expect(() => runCli(['check'])).toThrow(ExitError);
+    expect(spies.error).toHaveBeenCalledWith('aze: <notes-dir> is required');
+  });
+
+  it('検査結果の終了コードを process.exitCode に設定する (process.exit は呼ばない)', async () => {
+    const missing = path.join(os.tmpdir(), 'aze-check-missing-dir-does-not-exist');
+    runCli(['check', missing]);
+    await vi.waitFor(() => expect(process.exitCode).toBe(1));
+    expect(spies.exit).not.toHaveBeenCalled();
+  });
+});
+
 describe('runCheck', () => {
   let dir: string;
   let spies: ReturnType<typeof stubProcess>;

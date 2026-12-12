@@ -27,9 +27,9 @@ aze serve ./notes --port 4321     # ポート指定 (default: 4321)
 
 ### 壊れた参照の検査
 
-`aze check <notes>` で、ディレクトリ配下の全 `.md` (`node_modules` と `.` 始まりのディレクトリは除く) を走査し、次の問題を一覧表示する。
+`aze check <notes>` で、ディレクトリ配下の全 `.md` (`node_modules` と `.` 始まりのファイル・ディレクトリは除く) を走査し、次の問題を一覧表示する。
 
-- ノート間リンク切れ: 相対パスの Markdown リンク (`[text](path.md)` / `[text](<path with space.md>)`) の解決先ノートが存在しない
+- ノート間リンク切れ: 相対パスの Markdown リンク (`[text](path.md)` / `[text](<path with space.md>)` / 参照形式) の解決先ノートが存在しない
 - 画像パス: `![alt](path)` の相対パスのファイルが存在しない
 - Mermaid の構文エラー: ` ```mermaid ` コードブロックが Mermaid として解析できない
 
