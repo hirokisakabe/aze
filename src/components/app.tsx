@@ -4,6 +4,8 @@ import { useState, useEffect, useRef, useMemo, useCallback, useLayoutEffect } fr
 import { useEditorHistory } from '../hooks/use-editor-history';
 import { useRepositorySubscription } from '../hooks/use-repository-subscription';
 import { buildTree, ancestorsOf, type Note } from '../lib/data';
+import { parseFrontmatter } from '../lib/frontmatter';
+import { extractHeadings } from '../lib/headings';
 import { resolveMarkdownNoteLink } from '../lib/markdown-links';
 import { getParentFolder } from '../lib/note-path';
 import { formatPageTitle } from '../lib/page-title';
@@ -23,6 +25,7 @@ import { MarkdownPreview } from './markdown';
 import { NewNoteDialog } from './new-note-dialog';
 import { RenameNoteDialog } from './rename-note-dialog';
 import { Sidebar } from './sidebar';
+import { MIN_TOC_HEADINGS, TableOfContents } from './table-of-contents';
 
 const TODAY = new Intl.DateTimeFormat('sv-SE').format(new Date());
 
@@ -69,6 +72,11 @@ export default function App() {
 
   const tree = useMemo(() => buildTree(notes), [notes]);
   const current = useMemo(() => notes.find((n) => n.path === currentPath), [notes, currentPath]);
+  const tocHeadings = useMemo(
+    () => (current && mode === 'view' ? extractHeadings(parseFrontmatter(current.body).body) : []),
+    [current, mode]
+  );
+  const hasToc = tocHeadings.length >= MIN_TOC_HEADINGS;
   const notePaths = useMemo(() => new Set(notes.map((note) => note.path)), [notes]);
   const assetUrls = useMemo(() => {
     const next = new Map<string, string>();
@@ -446,7 +454,7 @@ export default function App() {
       <main className="main">
         {current ? (
           mode === 'view' ? (
-            <div className="reader" key={currentPath}>
+            <div className={`reader${hasToc ? ' has-toc' : ''}`} key={currentPath}>
               <div className="reader-inner">
                 <Breadcrumb path={current.path} />
                 <div className="meta">
@@ -468,6 +476,7 @@ export default function App() {
                   )}
                 </article>
               </div>
+              <TableOfContents headings={tocHeadings} />
               <button className="edit-fab" onClick={enterEdit} title="編集 (E)">
                 <span className="fab-key">E</span> 編集
               </button>
