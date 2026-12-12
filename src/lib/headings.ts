@@ -52,7 +52,7 @@ const tocProcessor = unified().use(remarkParse).use(remarkGfm).use(remarkGemoji)
  * are never picked up.
  */
 export function extractHeadings(markdown: string, maxDepth = 3): TocHeading[] {
-  const tree = tocProcessor.runSync(tocProcessor.parse(markdown));
+  const tree = tocProcessor.runSync(tocProcessor.parse(markdown)) as Root;
   const headings: TocHeading[] = [];
   eachHeading(tree, (node, index) => {
     if (node.depth > maxDepth) return;
