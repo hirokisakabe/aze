@@ -331,10 +331,14 @@ body {
   text-decoration: none;
   overflow-wrap: anywhere;
 }
-.toc-link:hover,
+.toc-link:hover {
+  color: var(--ink);
+}
 .toc-link:focus-visible {
   color: var(--ink);
-  outline: none;
+  outline: 1px solid var(--line);
+  outline-offset: 2px;
+  border-radius: 3px;
 }
 .editor {
   display: flex;

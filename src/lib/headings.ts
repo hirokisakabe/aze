@@ -44,6 +44,9 @@ export function remarkHeadingIds() {
 
 // Parse with the same block-level syntax as the preview (GFM) and the same
 // text transform (gemoji) so the TOC labels match what the reader sees.
+// Keep this in sync with `remarkPlugins` in `MarkdownPreview`: if the preview
+// gains a plugin that adds/removes/reorders heading nodes, add it here too or
+// the TOC ids will drift from the rendered heading ids.
 const tocProcessor = unified().use(remarkParse).use(remarkGfm).use(remarkGemoji);
 
 /**

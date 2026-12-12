@@ -215,6 +215,8 @@ export function MarkdownPreview({
     <>
       {entries.length > 0 && <FrontmatterPanel entries={entries} />}
       <ReactMarkdown
+        // Plugins that affect heading structure must also be applied in
+        // `extractHeadings` (src/lib/headings.ts) so TOC ids stay aligned.
         remarkPlugins={[remarkGfm, remarkBreaks, remarkGemoji, remarkHeadingIds]}
         components={components}
         urlTransform={transformMarkdownUrl}
