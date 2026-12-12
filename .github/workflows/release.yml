@@ -19,7 +19,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           # Node バージョンは .node-version で一元管理する。
           # OIDC Trusted Publishing は Node.js 22.14.0 以上が必須で、Node 24 はこれを満たす。
