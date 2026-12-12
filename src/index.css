@@ -504,6 +504,27 @@ ul.md-list:not(.md-tasklist) > li::before {
   padding: 0;
   font-size: 1em;
 }
+.md-mermaid {
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 0 0 0.9em;
+}
+.md-mermaid[data-mermaid-state='rendered'] {
+  text-align: center;
+}
+.md-mermaid > svg {
+  max-width: 100%;
+  height: auto;
+}
+.md-mermaid > .md-pre {
+  margin: 0;
+}
+.md-mermaid-error-message {
+  margin: 0 0 0.45em;
+  font-size: 0.86em;
+  color: #c0392b;
+  white-space: pre-wrap;
+}
 .doc table {
   display: block;
   width: max-content;
