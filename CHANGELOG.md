@@ -1,5 +1,11 @@
 # aze-cli
 
+## 0.6.0
+
+### Minor Changes
+
+- 9aa935e: Markdown 内の `mermaid` コードブロックを SVG ダイアグラムとして表示する。
+
 ## 0.5.5
 
 ### Patch Changes
