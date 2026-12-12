@@ -124,7 +124,7 @@ async function readJsonStringFields<K extends string>(
   return out;
 }
 
-async function listMarkdown(notesRoot: string, dir = ''): Promise<string[]> {
+export async function listMarkdown(notesRoot: string, dir = ''): Promise<string[]> {
   const entries = await fs.readdir(path.join(notesRoot, dir), { withFileTypes: true });
   const out: string[] = [];
   for (const entry of entries) {
