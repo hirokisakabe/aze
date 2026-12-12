@@ -1,4 +1,4 @@
-import { mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -9,7 +9,9 @@ import pkg from '../package.json' with { type: 'json' };
 
 import {
   isCliEntry,
+  parseCheckArgs,
   parseServeArgs,
+  runCheck,
   runCli,
   serveReadyMessage,
   serve,
@@ -132,9 +134,10 @@ describe('parseServeArgs', () => {
     expect(spies.log).toHaveBeenCalledWith(expect.stringContaining('aze serve'));
     expect(spies.log).toHaveBeenCalledWith(
       expect.stringContaining(
-        'ローカルの Markdown ディレクトリをブラウザで編集するためのサーバーを起動する。'
+        'ローカルの Markdown ディレクトリをブラウザで編集するためのサーバーを起動する'
       )
     );
+    expect(spies.log).toHaveBeenCalledWith(expect.stringContaining('aze check <notes-dir>'));
   });
 
   it('-h でヘルプを表示し正常終了する', () => {
@@ -374,5 +377,90 @@ describe('isCliEntry', () => {
 
   it('存在しない entryPath は realpath 解決に失敗し false', () => {
     expect(isCliEntry(path.join(dir, 'missing.js'), 'file:///whatever.js')).toBe(false);
+  });
+});
+
+describe('parseCheckArgs', () => {
+  let spies: ReturnType<typeof stubProcess>;
+
+  beforeEach(() => {
+    spies = stubProcess();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('notesDir を解釈する', () => {
+    expect(parseCheckArgs(['notes'])).toEqual({ notesDir: 'notes' });
+  });
+
+  it('notesDir が無ければエラー終了する', () => {
+    expect(() => parseCheckArgs([])).toThrow(ExitError);
+    expect(spies.exit).toHaveBeenCalledWith(1);
+    expect(spies.error).toHaveBeenCalledWith('aze: <notes-dir> is required');
+  });
+
+  it('未知のオプションや余分な位置引数でエラー終了する', () => {
+    expect(() => parseCheckArgs(['notes', '--port', '1'])).toThrow(ExitError);
+    expect(spies.error).toHaveBeenCalledWith('aze: unknown argument "--port"');
+    expect(() => parseCheckArgs(['notes', 'extra'])).toThrow(ExitError);
+    expect(spies.error).toHaveBeenCalledWith('aze: unknown argument "extra"');
+  });
+
+  it('--help で usage を表示して正常終了する', () => {
+    expect(() => parseCheckArgs(['--help'])).toThrow(ExitError);
+    expect(spies.exit).toHaveBeenCalledWith(0);
+  });
+});
+
+describe('runCheck', () => {
+  let dir: string;
+  let spies: ReturnType<typeof stubProcess>;
+  const noMermaid = () => Promise.resolve(null);
+
+  function write(rel: string, content: string) {
+    const abs = path.join(dir, rel);
+    mkdirSync(path.dirname(abs), { recursive: true });
+    writeFileSync(abs, content);
+  }
+
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(os.tmpdir(), 'aze-check-cli-'));
+    spies = stubProcess();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('問題が無ければ検査ファイル数を表示して 0 を返す', async () => {
+    write('a.md', '[b](b.md)\n');
+    write('b.md', '# b\n');
+    expect(await runCheck({ notesDir: dir }, noMermaid)).toBe(0);
+    expect(spies.log.mock.calls).toEqual([['checked 2 files: no problems found']]);
+  });
+
+  it('問題を 1 行ずつ <相対パス>:<行番号>: <種別>: <内容> で出力して 1 を返す', async () => {
+    write('a.md', '# a\n[x](none.md)\n');
+    write('sub/b.md', '![y](none.png)\n```mermaid\nbad\n```\n');
+    const code = await runCheck({ notesDir: dir }, (source) =>
+      Promise.resolve(source === 'bad' ? 'No diagram type detected' : null)
+    );
+    expect(code).toBe(1);
+    expect(spies.log.mock.calls).toEqual([
+      ['a.md:2: broken-link: note not found: none.md'],
+      ['sub/b.md:1: missing-image: file not found: sub/none.png'],
+      ['sub/b.md:2: mermaid-error: No diagram type detected'],
+    ]);
+  });
+
+  it('notes ディレクトリが存在しなければエラーを出して 1 を返す', async () => {
+    const missing = path.join(dir, 'missing');
+    expect(await runCheck({ notesDir: missing }, noMermaid)).toBe(1);
+    expect(spies.error).toHaveBeenCalledWith(
+      `aze: notes directory not found or not a directory: ${missing}`
+    );
   });
 });
