@@ -109,6 +109,56 @@ describe('checkNote: 画像', () => {
   });
 });
 
+describe('checkNote: パスの正規化', () => {
+  it('エンコードされた .. や / で notes ディレクトリの外を指す画像は検査しない', async () => {
+    const seen: string[] = [];
+    const content = [
+      '![a](%2E%2E/%2E%2E/secret.png)',
+      '![b](..%2F..%2Fsecret.png)',
+      '![c](sub%2Fx.png)',
+    ].join('\n');
+    const problems = await checkNote(
+      'sub/note.md',
+      content,
+      options({
+        fileExists: (path) => {
+          seen.push(path);
+          return false;
+        },
+      })
+    );
+    expect(problems).toEqual([]);
+    expect(seen).toEqual([]);
+  });
+
+  it('エンコードされた .. はデコード後に正規化して notes ディレクトリ内で解決する', async () => {
+    const content = '![a](%2E%2E/images/none.png)\n';
+    const problems = await checkNote('sub/note.md', content, options());
+    expect(problems.map((p) => p.message)).toEqual(['file not found: images/none.png']);
+  });
+});
+
+describe('checkNote: 参照形式', () => {
+  it('参照形式のリンク・画像を定義の URL で検査し、参照側の行で報告する', async () => {
+    const content = [
+      '[ok][good] [ng][bad] [collapsed][] ![img][pic]',
+      '',
+      '[undefined-ref][nothing]',
+      '',
+      '[good]: sub/note.md',
+      '[bad]: <sub/無い.md>',
+      '[collapsed]: gone.md',
+      '[pic]: images/none.png',
+    ].join('\n');
+    const problems = await checkNote('index.md', content, options());
+    expect(problems.map((p) => [p.line, p.kind, p.message])).toEqual([
+      [1, 'broken-link', 'note not found: sub/無い.md'],
+      [1, 'broken-link', 'note not found: gone.md'],
+      [1, 'missing-image', 'file not found: images/none.png'],
+    ]);
+  });
+});
+
 describe('checkNote: Mermaid', () => {
   it('mermaid コードブロックを構文検査し、エラーをブロック開始行で報告する', async () => {
     const content =
