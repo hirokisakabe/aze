@@ -1,6 +1,9 @@
 import { fireEvent, render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { parseFrontmatter } from '../lib/frontmatter';
+import { extractHeadings } from '../lib/headings';
+
 import { MarkdownPreview } from './markdown';
 
 describe('MarkdownPreview', () => {
@@ -22,6 +25,15 @@ describe('MarkdownPreview', () => {
     const { container } = render(<MarkdownPreview content={'### A\n\n#### B'} />);
     expect(container.querySelector('h3')?.className).toContain('md-h3');
     expect(container.querySelector('h4')?.className).toContain('md-h4');
+  });
+
+  it('見出しに出現順の id が付与され、目次の id と一致する', () => {
+    const content = '---\ntitle: x\n---\n# A\n\n```\n# code\n```\n\n#### D\n\n## A\n\n###### F';
+    const { container } = render(<MarkdownPreview content={content} />);
+    const ids = Array.from(container.querySelectorAll('h1, h2, h3, h4, h5, h6')).map((h) => h.id);
+    expect(ids).toEqual(['heading-0', 'heading-1', 'heading-2', 'heading-3']);
+    const tocIds = extractHeadings(parseFrontmatter(content).body, 6).map((h) => h.id);
+    expect(tocIds).toEqual(ids);
   });
 
   it('段落を p.md-p に変換する', () => {

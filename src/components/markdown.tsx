@@ -5,6 +5,7 @@ import remarkGemoji from 'remark-gemoji';
 import remarkGfm from 'remark-gfm';
 
 import { parseFrontmatter } from '../lib/frontmatter';
+import { remarkHeadingIds } from '../lib/headings';
 import { assetIdFromMarkdownUrl } from '../repository/assets';
 
 import { MermaidDiagram } from './mermaid-diagram';
@@ -132,10 +133,26 @@ export function MarkdownPreview({
 }: MarkdownPreviewProps) {
   const { body, entries } = parseFrontmatter(content);
   const components: Components = {
-    h1: ({ children }) => <h1 className="md-h md-h1">{children}</h1>,
-    h2: ({ children }) => <h2 className="md-h md-h2">{children}</h2>,
-    h3: ({ children }) => <h3 className="md-h md-h3">{children}</h3>,
-    h4: ({ children }) => <h4 className="md-h md-h4">{children}</h4>,
+    h1: ({ children, id }) => (
+      <h1 id={id} className="md-h md-h1">
+        {children}
+      </h1>
+    ),
+    h2: ({ children, id }) => (
+      <h2 id={id} className="md-h md-h2">
+        {children}
+      </h2>
+    ),
+    h3: ({ children, id }) => (
+      <h3 id={id} className="md-h md-h3">
+        {children}
+      </h3>
+    ),
+    h4: ({ children, id }) => (
+      <h4 id={id} className="md-h md-h4">
+        {children}
+      </h4>
+    ),
     p: ({ children }) => <p className="md-p">{children}</p>,
     ul: ({ children, className }) => (
       <ul className={`md-list${className?.includes('contains-task-list') ? ' md-tasklist' : ''}`}>
@@ -198,7 +215,7 @@ export function MarkdownPreview({
     <>
       {entries.length > 0 && <FrontmatterPanel entries={entries} />}
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkBreaks, remarkGemoji]}
+        remarkPlugins={[remarkGfm, remarkBreaks, remarkGemoji, remarkHeadingIds]}
         components={components}
         urlTransform={transformMarkdownUrl}
       >
