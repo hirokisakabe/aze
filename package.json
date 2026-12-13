@@ -1,6 +1,6 @@
 {
   "name": "aze-cli",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "ローカルの Markdown ディレクトリをブラウザで編集する CLI",
   "type": "module",
   "bin": {
