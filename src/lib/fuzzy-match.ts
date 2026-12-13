@@ -7,7 +7,7 @@
 //
 // - consecutive runs of matched characters,
 // - matches at the start of the string, of a path segment (after `/`), or of a
-//   word (after `-`, `_`, `.`, a space, or at a camelCase boundary),
+//   word (after `-`, `_`, `.`, whitespace, or at a camelCase boundary),
 // - few and short gaps between matched characters.
 
 const SCORE_MATCH = 16;
@@ -31,6 +31,18 @@ export interface FuzzyMatch {
   positions: number[];
 }
 
+// Lower-case one UTF-16 code unit at a time so the result keeps the original
+// length and indices line up with `target` (e.g. `'İ'.toLowerCase()` is two
+// code units). Characters whose lower-case form changes length are kept as is.
+function lowerPreservingLength(text: string): string {
+  let out = '';
+  for (let i = 0; i < text.length; i++) {
+    const lower = text[i].toLowerCase();
+    out += lower.length === 1 ? lower : text[i];
+  }
+  return out;
+}
+
 function boundaryBonus(target: string, index: number): number {
   if (index === 0) return BONUS_START;
   const prev = target[index - 1];
@@ -50,9 +62,9 @@ function boundaryBonus(target: string, index: number): number {
  * query matches everything with score 0.
  */
 export function fuzzyMatch(query: string, target: string): FuzzyMatch | null {
-  const q = query.replace(/\s+/g, '').toLowerCase();
+  const q = lowerPreservingLength(query.replace(/\s+/g, ''));
   if (q.length === 0) return { score: 0, positions: [] };
-  const t = target.toLowerCase();
+  const t = lowerPreservingLength(target);
   const m = q.length;
   const n = t.length;
   if (m > n) return null;
@@ -153,7 +165,7 @@ export interface RankedCandidate extends QuickOpenCandidate {
 
 /**
  * Filter candidates by `query` (matched against both title and path) and sort
- * them by descending score. Ties keep path order so results are stable.
+ * them by descending score. Ties are broken by path so results are deterministic.
  */
 export function rankCandidates(query: string, candidates: QuickOpenCandidate[]): RankedCandidate[] {
   const ranked: RankedCandidate[] = [];

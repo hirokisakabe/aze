@@ -35,6 +35,13 @@ describe('fuzzyMatch', () => {
     expect(fuzzyMatch('設計', 'API の設計メモ')!.positions).toEqual([5, 6]);
   });
 
+  it('小文字化で長さが変わる文字を含んでも位置がずれない', () => {
+    // 'İ'.toLowerCase() は 2 code unit になる
+    expect(fuzzyMatch('a', 'İİa')!.positions).toEqual([2]);
+    expect(fuzzyMatch('b', 'İaB')!.positions).toEqual([2]);
+    expect(fuzzyMatch('x', 'aİx')!.positions).toEqual([2]);
+  });
+
   it('連続した一致を飛び飛びの一致より高く評価する', () => {
     const consecutive = fuzzyMatch('api', 'xapix')!;
     const scattered = fuzzyMatch('api', 'xaxpxix')!;
