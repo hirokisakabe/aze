@@ -943,6 +943,67 @@ kbd {
   color: #c0392b;
 }
 
+/* quick open */
+.quick-open {
+  width: min(600px, 92vw);
+  padding-bottom: 14px;
+}
+.qo-section {
+  margin-top: 12px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.qo-list {
+  list-style: none;
+  margin: 8px -8px 0;
+  padding: 0;
+  max-height: min(52vh, 420px);
+  overflow-y: auto;
+}
+.qo-list:empty {
+  display: none;
+}
+.qo-item {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  min-width: 0;
+}
+.qo-item.is-active {
+  background: var(--hover);
+}
+.qo-title,
+.qo-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.qo-title {
+  font-size: 14px;
+  color: var(--ink);
+}
+.qo-path {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--ink-soft);
+}
+.qo-item mark {
+  background: none;
+  color: var(--link);
+  font-weight: 700;
+}
+.qo-empty {
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
 /* context menu */
 .sb-ctx-popover {
   position: fixed;

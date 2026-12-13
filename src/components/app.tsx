@@ -23,11 +23,17 @@ import { notesRepository } from '../repository/notes-repository';
 import { Breadcrumb } from './breadcrumb';
 import { MarkdownPreview } from './markdown';
 import { NewNoteDialog } from './new-note-dialog';
+import { QuickOpenDialog } from './quick-open-dialog';
 import { RenameNoteDialog } from './rename-note-dialog';
 import { Sidebar } from './sidebar';
 import { MIN_TOC_HEADINGS, TableOfContents } from './table-of-contents';
 
 const TODAY = new Intl.DateTimeFormat('sv-SE').format(new Date());
+const MAX_RECENT_NOTES = 20;
+
+function isMacPlatform() {
+  return typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.platform);
+}
 
 async function persistNoteBody(note: Note, body: string) {
   await notesRepository.saveNote(
@@ -60,6 +66,8 @@ export default function App() {
   const [isDroppingImage, setIsDroppingImage] = useState(false);
   const [creating, setCreating] = useState(false);
   const [renamingPath, setRenamingPath] = useState<string | null>(null);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [recentPaths, setRecentPaths] = useState<string[]>([]);
   const [mountPath, setMountPath] = useState<string>();
   const [expanded, setExpanded] = useState(() => new Set<string>());
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -164,6 +172,13 @@ export default function App() {
     if (!currentPath) return;
     void notesRepository.setLastOpenedPath(currentPath);
   }, [currentPath]);
+
+  // このセッションで開いたノートの履歴 (新しい順)。currentPath の変化に合わせて render 中に更新する。
+  if (currentPath && recentPaths[0] !== currentPath) {
+    setRecentPaths(
+      [currentPath, ...recentPaths.filter((p) => p !== currentPath)].slice(0, MAX_RECENT_NOTES)
+    );
+  }
 
   const enterEdit = useCallback(() => {
     if (!current) return;
@@ -408,10 +423,31 @@ export default function App() {
   }, [mode]);
 
   useEffect(() => {
+    const isMac = isMacPlatform();
     const onKey = (e: KeyboardEvent) => {
+      // ダイアログ表示中はダイアログ側でキー操作を処理する
+      if (quickOpen) return;
       const target = e.target as HTMLElement;
       const typing = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA';
+      const modKey = isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
+      if (
+        modKey &&
+        !e.altKey &&
+        !e.shiftKey &&
+        e.key.toLowerCase() === 'k' &&
+        !creating &&
+        !renamingPath
+      ) {
+        e.preventDefault();
+        setQuickOpen(true);
+        return;
+      }
       if (mode === 'view' && !creating) {
+        if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !renamingPath) {
+          e.preventDefault();
+          setQuickOpen(true);
+          return;
+        }
         if ((e.key === 'e' || e.key === 'E') && !typing && !e.metaKey && !e.ctrlKey) {
           e.preventDefault();
           enterEdit();
@@ -433,7 +469,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [mode, creating, enterEdit, saveEdit, cancelEdit]);
+  }, [mode, creating, renamingPath, quickOpen, enterEdit, saveEdit, cancelEdit]);
 
   return (
     <div className="app">
@@ -597,6 +633,25 @@ export default function App() {
           defaultPrefix={getParentFolder(currentPath)}
           onCreate={createNote}
           onCancel={() => setCreating(false)}
+        />
+      )}
+
+      {quickOpen && (
+        <QuickOpenDialog
+          notes={notes}
+          recentPaths={recentPaths}
+          currentPath={currentPath}
+          onOpen={(path) => {
+            setQuickOpen(false);
+            // 開いているノートを選んだときは閉じるだけにする (edit 中の draft を破棄しないため)
+            if (path === currentPath) taRef.current?.focus();
+            else void openNote(path);
+          }}
+          onCancel={() => {
+            setQuickOpen(false);
+            // edit モードから開いた場合はエディタにフォーカスを戻す
+            taRef.current?.focus();
+          }}
         />
       )}
 
