@@ -158,6 +158,16 @@ export function Sidebar({
   const renameMenuItemRef = useRef<HTMLButtonElement | null>(null);
   const deleteMenuItemRef = useRef<HTMLButtonElement | null>(null);
   const triggerButtonRef = useRef<HTMLButtonElement | null>(null);
+  const treeRef = useRef<HTMLDivElement>(null);
+
+  // 開いたノートがツリーの表示範囲外にあれば見える位置までスクロールする (Reveal)。
+  // 祖先フォルダの展開は currentPath と同じ更新で反映されるため、この時点で行は描画済み。
+  // block: 'nearest' なので、すでに表示範囲内にあるときはスクロールしない。
+  useEffect(() => {
+    if (!currentPath) return;
+    const row = treeRef.current?.querySelector<HTMLElement>('.sb-file.is-active');
+    row?.scrollIntoView?.({ block: 'nearest' });
+  }, [currentPath]);
 
   const closeMenu = (restoreFocus = false) => {
     setCtxMenu(null);
@@ -280,7 +290,7 @@ export function Sidebar({
           <Plus width={14} height={14} aria-hidden="true" />
         </button>
       </div>
-      <div className="sb-tree">
+      <div ref={treeRef} className="sb-tree">
         {(tree.children ?? []).map((c) => (
           <TreeNode
             key={c.path}
