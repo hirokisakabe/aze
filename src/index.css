@@ -976,7 +976,7 @@ kbd {
   min-width: 0;
 }
 .qo-item.is-active {
-  background: var(--hover);
+  background: color-mix(in oklab, var(--accent) 13%, var(--bg));
 }
 .qo-title,
 .qo-path {
@@ -997,6 +997,12 @@ kbd {
   background: none;
   color: var(--link);
   font-weight: 700;
+}
+.qo-path mark {
+  font-weight: 500;
+}
+.qo-empty:empty {
+  display: none;
 }
 .qo-empty {
   margin-top: 14px;

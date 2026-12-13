@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi } from 'vitest';
 
@@ -71,7 +71,7 @@ describe('QuickOpenDialog', () => {
       recentPaths: ['notes/daily.md', 'archive/old.md', 'design/api-spec.md'],
       currentPath: 'notes/daily.md',
     });
-    expect(screen.getByText('最近開いたノート')).not.toBeNull();
+    screen.getByText('最近開いたノート');
     expect(optionTexts()).toEqual(['oldarchive/old.md', 'API 仕様design/api-spec.md']);
   });
 
@@ -106,9 +106,26 @@ describe('QuickOpenDialog', () => {
       recentPaths: ['notes/daily.md', 'archive/old.md'],
     });
     await userEvent.keyboard('{ArrowDown}');
-    await userEvent.type(input, 'daily');
+    expect(screen.getAllByRole('option')[1].getAttribute('aria-selected')).toBe('true');
+    // 絞り込み後も複数の候補が残るクエリで、選択が先頭に戻ることを確かめる
+    await userEvent.type(input, 'a');
+    const options = screen.getAllByRole('option');
+    expect(options.length).toBeGreaterThan(1);
+    expect(options[0].getAttribute('aria-selected')).toBe('true');
     await userEvent.keyboard('{Enter}');
-    expect(onOpen).toHaveBeenCalledWith('notes/daily.md');
+    expect(onOpen).toHaveBeenCalledWith(options[0].querySelector('.qo-path')!.textContent);
+  });
+
+  it('IME 変換中の Enter では開かない', () => {
+    const { input, onOpen } = renderDialog({ recentPaths: ['notes/daily.md'] });
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true });
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('Tab でフォーカスがダイアログの外に出ない', async () => {
+    const { input } = renderDialog();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(input);
   });
 
   it('候補のクリックで onOpen を呼ぶ', async () => {

@@ -20,10 +20,13 @@ interface Item extends QuickOpenCandidate {
   pathPositions: number[];
 }
 
+// frontmatter の title を優先し、なければサイドバーと同じく見出しかファイル名を使う。
+// frontmatter 内の `# ...` (YAML コメント) を見出しと誤認しないよう、本文だけを渡す。
 function candidateTitle(note: Note): string {
-  const entry = parseFrontmatter(note.body).entries.find((e) => e.key === 'title');
+  const parsed = parseFrontmatter(note.body);
+  const entry = parsed.entries.find((e) => e.key === 'title');
   if (entry && typeof entry.value === 'string' && entry.value.trim()) return entry.value.trim();
-  return noteTitle(note);
+  return noteTitle({ ...note, body: parsed.body });
 }
 
 function highlight(text: string, positions: number[]): ReactNode {
@@ -104,6 +107,7 @@ export function QuickOpenDialog({
       <div
         className="dialog quick-open"
         role="dialog"
+        aria-modal="true"
         aria-label="クイックオープン"
         onClick={(e) => e.stopPropagation()}
       >
@@ -115,7 +119,7 @@ export function QuickOpenDialog({
             placeholder="ノートのタイトルやパスで検索"
             spellCheck={false}
             role="combobox"
-            aria-expanded="true"
+            aria-expanded={items.length > 0}
             aria-controls={listId}
             aria-autocomplete="list"
             aria-activedescendant={items.length > 0 ? optionId(clampedIndex) : undefined}
@@ -125,7 +129,14 @@ export function QuickOpenDialog({
             }}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing) return;
-              if (e.key === 'ArrowDown') {
+              // 処理したキーは window の keydown ハンドラ (edit モードの Esc で編集を取り消す等) に届けない
+              if (['ArrowDown', 'ArrowUp', 'Enter', 'Escape', 'Tab'].includes(e.key)) {
+                e.stopPropagation();
+              }
+              if (e.key === 'Tab') {
+                // フォーカスをダイアログの外へ出さない
+                e.preventDefault();
+              } else if (e.key === 'ArrowDown') {
                 e.preventDefault();
                 if (items.length > 0) setActiveIndex((clampedIndex + 1) % items.length);
               } else if (e.key === 'ArrowUp') {
@@ -165,11 +176,10 @@ export function QuickOpenDialog({
             );
           })}
         </ul>
-        {items.length === 0 && (
-          <div className="qo-empty" role="status">
-            {isEmptyQuery ? '最近開いたノートはありません' : '該当するノートがありません'}
-          </div>
-        )}
+        <div className="qo-empty" role="status">
+          {items.length === 0 &&
+            (isEmptyQuery ? '最近開いたノートはありません' : '該当するノートがありません')}
+        </div>
         <div className="dialog-hint">
           <kbd>↑</kbd>
           <kbd>↓</kbd> で選択 → <kbd>Enter</kbd> で開く。<kbd>Esc</kbd> で閉じる。
