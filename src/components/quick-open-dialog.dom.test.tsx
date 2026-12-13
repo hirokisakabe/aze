@@ -39,7 +39,7 @@ function optionTexts() {
 describe('QuickOpenDialog', () => {
   it('入力欄にフォーカスした状態で開く', () => {
     const { input } = renderDialog();
-    expect(input).toHaveFocus();
+    expect(document.activeElement).toBe(input);
   });
 
   it('入力に応じてノートを絞り込み、タイトルとパスを表示する', async () => {
@@ -63,7 +63,7 @@ describe('QuickOpenDialog', () => {
     const { input } = renderDialog();
     await userEvent.type(input, 'zzzz');
     expect(screen.queryAllByRole('option')).toHaveLength(0);
-    expect(screen.getByRole('status')).toHaveTextContent('該当するノートがありません');
+    expect(screen.getByRole('status').textContent).toContain('該当するノートがありません');
   });
 
   it('入力が空のときは最近開いたノートを新しい順に表示し、現在のノートは除く', () => {
@@ -71,13 +71,13 @@ describe('QuickOpenDialog', () => {
       recentPaths: ['notes/daily.md', 'archive/old.md', 'design/api-spec.md'],
       currentPath: 'notes/daily.md',
     });
-    expect(screen.getByText('最近開いたノート')).toBeInTheDocument();
+    expect(screen.getByText('最近開いたノート')).not.toBeNull();
     expect(optionTexts()).toEqual(['oldarchive/old.md', 'API 仕様design/api-spec.md']);
   });
 
   it('最近開いたノートがなければその旨を表示する', () => {
     renderDialog({ recentPaths: ['notes/daily.md'], currentPath: 'notes/daily.md' });
-    expect(screen.getByRole('status')).toHaveTextContent('最近開いたノートはありません');
+    expect(screen.getByRole('status').textContent).toContain('最近開いたノートはありません');
   });
 
   it('↑ / ↓ で候補を選び、Enter で onOpen を呼ぶ', async () => {
@@ -85,17 +85,17 @@ describe('QuickOpenDialog', () => {
       recentPaths: ['notes/daily.md', 'archive/old.md', 'design/api-spec.md'],
     });
     const options = () => screen.getAllByRole('option');
-    expect(options()[0]).toHaveAttribute('aria-selected', 'true');
+    expect(options()[0].getAttribute('aria-selected')).toBe('true');
 
     await userEvent.keyboard('{ArrowDown}{ArrowDown}');
-    expect(options()[2]).toHaveAttribute('aria-selected', 'true');
-    expect(input).toHaveAttribute('aria-activedescendant', options()[2].id);
+    expect(options()[2].getAttribute('aria-selected')).toBe('true');
+    expect(input.getAttribute('aria-activedescendant')).toBe(options()[2].id);
 
     // 末尾から ↓ で先頭に戻り、先頭から ↑ で末尾に戻る
     await userEvent.keyboard('{ArrowDown}');
-    expect(options()[0]).toHaveAttribute('aria-selected', 'true');
+    expect(options()[0].getAttribute('aria-selected')).toBe('true');
     await userEvent.keyboard('{ArrowUp}{ArrowUp}');
-    expect(options()[1]).toHaveAttribute('aria-selected', 'true');
+    expect(options()[1].getAttribute('aria-selected')).toBe('true');
 
     await userEvent.keyboard('{Enter}');
     expect(onOpen).toHaveBeenCalledWith('archive/old.md');

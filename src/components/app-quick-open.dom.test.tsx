@@ -52,7 +52,7 @@ describe('クイックオープンのショートカット', () => {
   it('Ctrl+K で開き、入力欄にフォーカスする (macOS 以外)', async () => {
     await renderApp();
     await userEvent.keyboard('{Control>}k{/Control}');
-    expect(quickOpenInput()).toHaveFocus();
+    expect(document.activeElement).toBe(quickOpenInput());
   });
 
   it('macOS では Cmd+K で開き、Ctrl+K では開かない', async () => {
@@ -63,15 +63,15 @@ describe('クイックオープンのショートカット', () => {
     expect(screen.queryByRole('dialog', { name: 'クイックオープン' })).toBeNull();
 
     await userEvent.keyboard('{Meta>}k{/Meta}');
-    expect(quickOpenInput()).toHaveFocus();
+    expect(document.activeElement).toBe(quickOpenInput());
   });
 
   it('view モードでは / でも開ける', async () => {
     await renderApp();
     await userEvent.keyboard('/');
-    expect(quickOpenInput()).toHaveFocus();
+    expect(document.activeElement).toBe(quickOpenInput());
     // `/` は入力欄に入らない
-    expect(quickOpenInput()).toHaveValue('');
+    expect((quickOpenInput() as HTMLInputElement).value).toBe('');
   });
 
   it('edit モードでは Ctrl+K で開け、/ はテキストとして入力される', async () => {
@@ -84,7 +84,7 @@ describe('クイックオープンのショートカット', () => {
     expect((textarea as HTMLTextAreaElement).value.endsWith('/')).toBe(true);
 
     await userEvent.keyboard('{Control>}k{/Control}');
-    expect(quickOpenInput()).toHaveFocus();
+    expect(document.activeElement).toBe(quickOpenInput());
   });
 
   it('Esc で閉じてもノートは移動せず、edit モードも維持する', async () => {
@@ -97,7 +97,7 @@ describe('クイックオープンのショートカット', () => {
 
     expect(screen.queryByRole('dialog', { name: 'クイックオープン' })).toBeNull();
     // edit モードの Esc (編集の取り消し) は発火しない
-    expect(screen.getByRole('textbox')).toHaveFocus();
+    expect(document.activeElement).toBe(screen.getByRole('textbox'));
   });
 
   it('ダイアログ外のクリックで、ノートを移動せずに閉じる', async () => {
@@ -105,7 +105,7 @@ describe('クイックオープンのショートカット', () => {
     await userEvent.keyboard('/');
     await userEvent.click(document.querySelector('.dialog-scrim')!);
     expect(screen.queryByRole('dialog', { name: 'クイックオープン' })).toBeNull();
-    expect(screen.getByText('Content of note A.')).toBeInTheDocument();
+    expect(screen.getByText('Content of note A.')).not.toBeNull();
   });
 });
 
@@ -164,11 +164,18 @@ describe('クイックオープンでノートへジャンプする', () => {
     await userEvent.type(quickOpenInput(), 'note a{Enter}');
 
     expect(screen.queryByRole('dialog', { name: 'クイックオープン' })).toBeNull();
-    expect(screen.getByRole('textbox')).toHaveValue('# Note A\n\nContent of note A. draft');
+    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe(
+      '# Note A\n\nContent of note A. draft'
+    );
   });
 });
 
 describe('サイドバーでの位置表示 (Reveal)', () => {
+  function lastScrolled() {
+    const contexts = scrollIntoView.mock.contexts;
+    return contexts[contexts.length - 1] as Element | undefined;
+  }
+
   function activeRow() {
     return document.querySelector('.sidebar .sb-file.is-active');
   }
@@ -182,11 +189,11 @@ describe('サイドバーでの位置表示 (Reveal)', () => {
     await userEvent.type(quickOpenInput(), 'api spec{Enter}');
 
     await screen.findByText('Spec body.');
-    expect(sidebarText('API Spec')).toBeInTheDocument();
+    expect(sidebarText('API Spec')).not.toBeNull();
     await waitFor(() => {
       expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
     });
-    expect(scrollIntoView.mock.contexts.at(-1)).toBe(activeRow());
+    expect(lastScrolled()).toBe(activeRow());
     expect(activeRow()?.textContent).toContain('API Spec');
   });
 
@@ -200,13 +207,13 @@ describe('サイドバーでの位置表示 (Reveal)', () => {
 
     await userEvent.click(sidebarText('Note B'));
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' }));
-    expect(scrollIntoView.mock.contexts.at(-1)).toBe(activeRow());
+    expect(lastScrolled()).toBe(activeRow());
     scrollIntoView.mockClear();
 
     await userEvent.click(await screen.findByRole('link', { name: 'Spec' }));
     await screen.findByText('Spec body.');
     await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' }));
-    expect(scrollIntoView.mock.contexts.at(-1)).toBe(activeRow());
+    expect(lastScrolled()).toBe(activeRow());
     expect(activeRow()?.textContent).toContain('API Spec');
   });
 });

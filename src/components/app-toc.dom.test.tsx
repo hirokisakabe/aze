@@ -62,6 +62,8 @@ describe('目次 (TOC)', () => {
 
     const toc = await screen.findByRole('navigation', { name: '目次' });
     const target = within(toc).getAllByRole('link', { name: '概要' })[1];
+    // サイドバーの Reveal による呼び出しを除外する
+    scrollIntoView.mockClear();
     await userEvent.click(target);
 
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
