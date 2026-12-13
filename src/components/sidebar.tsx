@@ -89,6 +89,7 @@ function TreeNode({
   return (
     <div
       className={'sb-row sb-file' + (active ? ' is-active' : '')}
+      aria-current={active ? 'page' : undefined}
       onClick={() => onOpen(node.path)}
     >
       <span className="sb-twirl sb-twirl-empty" aria-hidden="true" />
@@ -160,14 +161,24 @@ export function Sidebar({
   const triggerButtonRef = useRef<HTMLButtonElement | null>(null);
   const treeRef = useRef<HTMLDivElement>(null);
 
+  const pendingRevealRef = useRef(false);
+
   // 開いたノートがツリーの表示範囲外にあれば見える位置までスクロールする (Reveal)。
-  // 祖先フォルダの展開は currentPath と同じ更新で反映されるため、この時点で行は描画済み。
+  // 新規作成・リネーム直後は notes の反映が currentPath より遅れて行がまだないことがあるため、
+  // 行が見つかるまで tree の更新ごとに再試行する。見つけたら打ち切り、以降の tree 更新
+  // (ファイル監視など) ではスクロールしない。
   // block: 'nearest' なので、すでに表示範囲内にあるときはスクロールしない。
   useEffect(() => {
-    if (!currentPath) return;
-    const row = treeRef.current?.querySelector<HTMLElement>('.sb-file.is-active');
-    row?.scrollIntoView?.({ block: 'nearest' });
+    pendingRevealRef.current = currentPath !== '';
   }, [currentPath]);
+
+  useEffect(() => {
+    if (!pendingRevealRef.current) return;
+    const row = treeRef.current?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!row) return;
+    pendingRevealRef.current = false;
+    row.scrollIntoView?.({ block: 'nearest' });
+  }, [currentPath, tree, expanded]);
 
   const closeMenu = (restoreFocus = false) => {
     setCtxMenu(null);

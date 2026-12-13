@@ -90,14 +90,17 @@ describe('クイックオープンのショートカット', () => {
   it('Esc で閉じてもノートは移動せず、edit モードも維持する', async () => {
     await renderApp();
     await userEvent.click(screen.getByTitle('編集 (E)'));
+    await userEvent.type(screen.getByRole('textbox'), ' draft');
     await userEvent.keyboard('{Control>}k{/Control}');
     await userEvent.type(quickOpenInput(), 'note b');
 
     await userEvent.keyboard('{Escape}');
 
     expect(screen.queryByRole('dialog', { name: 'クイックオープン' })).toBeNull();
-    // edit モードの Esc (編集の取り消し) は発火しない
-    expect(document.activeElement).toBe(screen.getByRole('textbox'));
+    // edit モードの Esc (編集の取り消し) は発火せず、Note A の draft が残る
+    const textarea = screen.getByRole('textbox') as HTMLTextAreaElement;
+    expect(document.activeElement).toBe(textarea);
+    expect(textarea.value).toBe('# Note A\n\nContent of note A. draft');
   });
 
   it('ダイアログ外のクリックで、ノートを移動せずに閉じる', async () => {
@@ -164,7 +167,7 @@ describe('クイックオープンでノートへジャンプする', () => {
     await userEvent.type(quickOpenInput(), 'note a{Enter}');
 
     expect(screen.queryByRole('dialog', { name: 'クイックオープン' })).toBeNull();
-    expect((screen.getByRole('textbox') as HTMLInputElement).value).toBe(
+    expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(
       '# Note A\n\nContent of note A. draft'
     );
   });
@@ -190,10 +193,9 @@ describe('サイドバーでの位置表示 (Reveal)', () => {
 
     await screen.findByText('Spec body.');
     expect(sidebarText('API Spec')).not.toBeNull();
-    await waitFor(() => {
-      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
-    });
-    expect(lastScrolled()).toBe(activeRow());
+    // ダイアログの候補リストも scrollIntoView を呼ぶので、最後の呼び出し先がサイドバーの行であることを待つ
+    await waitFor(() => expect(lastScrolled()).toBe(activeRow()));
+    expect(scrollIntoView).toHaveBeenLastCalledWith({ block: 'nearest' });
     expect(activeRow()?.textContent).toContain('API Spec');
   });
 
@@ -206,14 +208,25 @@ describe('サイドバーでの位置表示 (Reveal)', () => {
     scrollIntoView.mockClear();
 
     await userEvent.click(sidebarText('Note B'));
-    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' }));
-    expect(lastScrolled()).toBe(activeRow());
+    await waitFor(() => expect(lastScrolled()).toBe(activeRow()));
+    expect(scrollIntoView).toHaveBeenLastCalledWith({ block: 'nearest' });
     scrollIntoView.mockClear();
 
     await userEvent.click(await screen.findByRole('link', { name: 'Spec' }));
     await screen.findByText('Spec body.');
-    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' }));
-    expect(lastScrolled()).toBe(activeRow());
+    await waitFor(() => expect(lastScrolled()).toBe(activeRow()));
+    expect(scrollIntoView).toHaveBeenLastCalledWith({ block: 'nearest' });
     expect(activeRow()?.textContent).toContain('API Spec');
+  });
+
+  it('新規作成したノートも、ツリーに反映されたあとでスクロールする', async () => {
+    await renderApp();
+    scrollIntoView.mockClear();
+
+    await userEvent.click(screen.getByLabelText('新規ノート'));
+    await userEvent.type(screen.getByPlaceholderText('ideas/new-idea.md'), 'zz/created.md{Enter}');
+
+    await waitFor(() => expect(activeRow()?.textContent).toContain('created'));
+    await waitFor(() => expect(lastScrolled()).toBe(activeRow()));
   });
 });
