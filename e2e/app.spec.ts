@@ -275,3 +275,31 @@ test('mermaid コードブロックが SVG ダイアグラムとして本文幅�
 
   await expect(page.locator('pre.md-pre code.language-ts')).toHaveText('const x = 1;');
 });
+
+test('クイックオープンでノートへジャンプでき、edit 中に Esc で閉じても編集内容は残る', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await createNote(page, 'design/api-spec.md');
+  await page.locator('.bar-save').click();
+  await createNote(page, 'notes/daily.md');
+
+  const textarea = page.getByRole('textbox');
+  await textarea.fill('# Daily\n\nUnsaved draft.');
+
+  const dialog = page.getByRole('dialog', { name: 'クイックオープン' });
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  // edit モードの Esc (編集の取り消し) は発火しない
+  await expect(textarea).toHaveValue('# Daily\n\nUnsaved draft.');
+
+  await page.keyboard.press('ControlOrMeta+k');
+  await dialog.getByRole('combobox').fill('dsgn/api');
+  await page.keyboard.press('Enter');
+
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('.reader .breadcrumb, .reader')).toContainText('api-spec');
+  await expect(page.locator('.sb-file[aria-current="page"]')).toContainText('api-spec');
+});
