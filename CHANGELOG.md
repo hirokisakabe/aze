@@ -1,5 +1,11 @@
 # aze-cli
 
+## 0.9.0
+
+### Minor Changes
+
+- cf3fe13: サイドバーで、各フォルダ直下の `README.md` をサブフォルダよりも前の先頭に表示するようにした
+
 ## 0.8.0
 
 ### Minor Changes
