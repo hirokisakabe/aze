@@ -94,6 +94,43 @@ describe('buildTree', () => {
     expect(tree.children?.[1].type).toBe('file');
   });
 
+  it('ルート直下の README.md はサブフォルダよりも前に並ぶ', () => {
+    const tree = buildTree([note('10_intro.md'), note('docs/a.md'), note('README.md')]);
+    expect(tree.children?.map((c) => c.name)).toEqual(['README.md', 'docs', '10_intro.md']);
+  });
+
+  it('ネストしたフォルダでも README.md は子の先頭に並ぶ', () => {
+    const tree = buildTree([
+      note('a/b/10_intro.md'),
+      note('a/b/c/d.md'),
+      note('a/b/README.md'),
+      note('a/README.md'),
+    ]);
+    const a = tree.children?.find((c) => c.name === 'a');
+    const b = a?.children?.find((c) => c.name === 'b');
+    expect(a?.children?.map((c) => c.name)).toEqual(['README.md', 'b']);
+    expect(b?.children?.map((c) => c.name)).toEqual(['README.md', 'c', '10_intro.md']);
+  });
+
+  it('README.md 以外はフォルダ、ファイルの順にそれぞれ名前順で並ぶ', () => {
+    const tree = buildTree([
+      note('20_b.md'),
+      note('zeta/x.md'),
+      note('README.md'),
+      note('index.md'),
+      note('10_a.md'),
+      note('alpha/x.md'),
+    ]);
+    expect(tree.children?.map((c) => c.name)).toEqual([
+      'README.md',
+      'alpha',
+      'zeta',
+      '10_a.md',
+      '20_b.md',
+      'index.md',
+    ]);
+  });
+
   it('同じフォルダのノートは共通の親フォルダを共有する', () => {
     const tree = buildTree([note('reading/a.md'), note('reading/b.md')]);
     const reading = tree.children?.find((c) => c.name === 'reading');
