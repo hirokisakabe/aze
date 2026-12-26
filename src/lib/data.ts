@@ -42,6 +42,12 @@ export function noteTitle(note: Note): string {
   return base;
 }
 
+// README.md はフォルダの目次なので、サブフォルダよりも前に並べる。
+function sortRank(node: TreeNode): number {
+  if (node.type === 'file' && node.name === 'README.md') return 0;
+  return node.type === 'folder' ? 1 : 2;
+}
+
 export function buildTree(notes: Note[]): TreeNode {
   const root: FolderNode = { name: '~/notes', path: '', type: 'folder', children: [] };
   for (const note of notes) {
@@ -63,10 +69,7 @@ export function buildTree(notes: Note[]): TreeNode {
   }
   const sortRec = (node: TreeNode) => {
     if (!node.children) return;
-    node.children.sort((a, b) => {
-      if (a.type !== b.type) return a.type === 'folder' ? -1 : 1;
-      return a.name.localeCompare(b.name);
-    });
+    node.children.sort((a, b) => sortRank(a) - sortRank(b) || a.name.localeCompare(b.name));
     node.children.forEach(sortRec);
   };
   sortRec(root);
